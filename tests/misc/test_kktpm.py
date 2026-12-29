@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from pymoo.constraints.from_bounds import ConstraintsFromBounds
+from pymoo.core.problem import Problem
 from pymoo.problems import get_problem
 from pymoo.indicators.kktpm import KKTPM
 from pymoo.gradient.automatic import AutomaticDifferentiation
@@ -77,3 +78,39 @@ def test_kktpm_does_not_modify_the_ideal_point():
     third = KKTPM().calc(X, problem, ideal=explicit)
     np.testing.assert_array_equal(explicit, np.zeros(2))
     np.testing.assert_array_equal(first, third)
+
+
+class WithInactiveConstraint(Problem):
+    """The wrapped problem with one constraint that no solution can ever violate."""
+
+    def __init__(self, problem):
+        super().__init__(n_var=problem.n_var, n_obj=problem.n_obj, n_ieq_constr=1, xl=problem.xl, xu=problem.xu)
+        self.problem = problem
+
+    def _evaluate(self, X, out, *args, **kwargs):
+        self.problem._evaluate(X, out, *args, **kwargs)
+        out["G"] = 0.0 * X[:, :1] - 1.0
+
+
+@pytest.mark.parametrize("str_problem", ["zdt1", "zdt2", "dtlz2", "sphere"])
+def test_kktpm_unconstrained(str_problem):
+    problem = get_problem(str_problem)
+    X = np.random.default_rng(1).uniform(problem.xl, problem.xu, (20, problem.n_var))
+    ideal = np.zeros(problem.n_obj)
+
+    # an inactive constraint does not have any influence on the measure
+    expected = KKTPM().calc(X, AutomaticDifferentiation(WithInactiveConstraint(problem)), ideal=ideal)
+    actual = KKTPM().calc(X, AutomaticDifferentiation(problem), ideal=ideal)
+
+    np.testing.assert_allclose(actual, expected, atol=1e-10)
+
+
+def test_kktpm_unconstrained_is_zero_for_optimal_solutions_only():
+    problem = get_problem("dtlz2")
+    X = np.random.default_rng(1).uniform(0.1, 0.9, (20, problem.n_var))
+    optimal = X.copy()
+    optimal[:, problem.n_obj - 1:] = 0.5
+
+    problem = AutomaticDifferentiation(problem)
+    assert KKTPM().calc(optimal, problem, ideal=np.zeros(3)).max() < 0.01
+    assert KKTPM().calc(X, problem, ideal=np.zeros(3)).min() > 0.05
