@@ -12,19 +12,23 @@ from pymoo.core.problem import Problem
 
 class AttachConfigEvaluator(Evaluator):
     def __init__(self, wrapped: Evaluator, config: dict[str, Any]) -> None:
-        super().__init__()
+        # `Evaluator.__init__` is not called, it would reset the counter of the wrapped evaluator
         self.wrapped = wrapped
         self.config = config
 
-        # Copy all attributes from wrapped evaluator
-        for attr_name in [
-            "evaluate_values_of",
-            "skip_already_evaluated",
-            "callback",
-            "n_eval",
-        ]:
+        # Copy all settings from wrapped evaluator
+        for attr_name in ["evaluate_values_of", "skip_already_evaluated", "callback"]:
             if hasattr(wrapped, attr_name):
                 setattr(self, attr_name, getattr(wrapped, attr_name))
+
+    @property
+    def n_eval(self) -> int:
+        """The number of evaluations, which are counted by the wrapped evaluator."""
+        return self.wrapped.n_eval
+
+    @n_eval.setter
+    def n_eval(self, value: int) -> None:
+        self.wrapped.n_eval = value
 
     def eval(
         self,
