@@ -18,10 +18,12 @@ class ConstraintsFromBounds(Meta, Problem):
 
     def do(self, X, return_values_of, *args, **kwargs):
 
-        out = self.__object__.do(X, return_values_of, *args, **kwargs)
+        # the constraints are always necessary here, even if only the objectives are requested
+        names = list(dict.fromkeys([*return_values_of, "G"]))
+        out = self.__object__.do(X, names, *args, **kwargs)
 
-        # get the boundaries for normalization
-        xl, xu = self.bounds()
+        # get the boundaries from the original problem, because they might have been removed from this one
+        xl, xu = self.__object__.bounds()
 
         # add the boundary constraint if enabled
         _G = anp.column_stack([xl - X, X - xu])
