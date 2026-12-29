@@ -108,11 +108,13 @@ class KKTPM:
                     _kktpm = (1 - np.sum(u_m)) ** 2 + np.sum((a_m.T @ u) ** 2)
                     _fval = _kktpm
 
-                ujgj = -g @ u_j
-                if np.sum(u_m) + ujgj * (1 + ujgj) > 1:
-                    adjusted_kktpm = -(u_j @ g.T)
-                    projected_kktpm = (_kktpm * g @ g.T - g @ u_j) / (1 + g @ g.T)
-                    _kktpm = (_kktpm + adjusted_kktpm + projected_kktpm) / 3
+                # the adjusted and projected measures only exist if there are constraints
+                if n_ieq_constr > 0:
+                    ujgj = -g @ u_j
+                    if np.sum(u_m) + ujgj * (1 + ujgj) > 1:
+                        adjusted_kktpm = -(u_j @ g.T)
+                        projected_kktpm = (_kktpm * g @ g.T - g @ u_j) / (1 + g @ g.T)
+                        _kktpm = (_kktpm + adjusted_kktpm + projected_kktpm) / 3
 
             # assign to the values to be returned
             kktpm[i] = _kktpm
