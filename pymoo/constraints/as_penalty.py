@@ -20,7 +20,9 @@ class ConstraintsAsPenalty(Meta, Problem):
         self.n_eq_constr = 0
 
     def do(self, X, return_values_of, *args, **kwargs):
-        out = self.__object__.do(X, return_values_of, *args, **kwargs)
+        # the constraints are always necessary here, even if only the objectives are requested
+        names = list(dict.fromkeys([*return_values_of, "F", "G", "H"]))
+        out = self.__object__.do(X, names, *args, **kwargs)
 
         # get at the values from the output
         F, G, H = from_dict(out, "F", "G", "H")
@@ -31,8 +33,8 @@ class ConstraintsAsPenalty(Meta, Problem):
         # calculate the total constraint violation (here normalization shall be already included)
         CV = calc_cv(G=G, H=H)
 
-        # set the penalized objective values
-        out["F"] = F + self.penalty * np.reshape(CV, F.shape)
+        # set the penalized objective values (the penalty is added to each of the objectives)
+        out["F"] = F + self.penalty * np.reshape(CV, (len(F), 1))
 
         del out["G"]
         del out["H"]

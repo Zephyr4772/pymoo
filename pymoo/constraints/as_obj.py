@@ -25,7 +25,9 @@ class ConstraintsAsObjective(Meta, Problem):
         self.n_eq_constr = 0
 
     def do(self, X, return_values_of, *args, **kwargs):
-        out = self.__object__.do(X, return_values_of, *args, **kwargs)
+        # the constraints are always necessary here, even if only the objectives are requested
+        names = list(dict.fromkeys([*return_values_of, "F", "G", "H"]))
+        out = self.__object__.do(X, names, *args, **kwargs)
 
         # get at the values from the output
         F, G, H = from_dict(out, "F", "G", "H")
@@ -34,7 +36,7 @@ class ConstraintsAsObjective(Meta, Problem):
         out["__F__"], out["__G__"], out["__H__"] = F, G, H
 
         # calculate the total constraint violation (here normalization shall be already included)
-        CV = calc_cv(G=G, H=H, config=self.config)
+        CV = np.reshape(calc_cv(G=G, H=H, config=self.config), (len(F), 1))
 
         # append the constraint violation as objective
         if self.append:
