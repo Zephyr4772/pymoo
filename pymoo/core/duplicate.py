@@ -117,39 +117,49 @@ class ElementwiseDuplicateElimination(DefaultDuplicateElimination):
         return is_duplicate
 
 
-def to_hash(x):
-    try:
-        h = hash(x)
-    except:  # noqa: E722
-        try:
-            h = hash(str(x))
-        except:  # noqa: E722
-            raise Exception("Hash could not be calculated. Please use another duplicate elimination.")
+def to_key(val):
+    """Convert a value to something hashable that is equal only for equal values."""
+    if isinstance(val, np.ndarray):
+        val = val.tolist()
 
-    return h
+    if isinstance(val, (list, tuple)):
+        return tuple(to_key(v) for v in val)
+    elif isinstance(val, dict):
+        return frozenset((k, to_key(v)) for k, v in val.items())
+    elif isinstance(val, (set, frozenset)):
+        return frozenset(to_key(v) for v in val)
+
+    try:
+        hash(val)
+    except TypeError:
+        raise Exception("Hash could not be calculated. Please use another duplicate elimination.") from None
+
+    return val
 
 
 class HashDuplicateElimination(DuplicateElimination):
-    def __init__(self, func=to_hash) -> None:
-        super().__init__()
-        self.func = func
+    """Find duplicates by hashing, without comparing all pairs of solutions.
+
+    Args:
+        func: Returns the value of an individual to compare. By default, its variables `X`.
+    """
+
+    def __init__(self, func=None) -> None:
+        super().__init__(func=func)
 
     def _do(self, pop, other, is_duplicate):
         H = set()
 
         if other is not None:
-            for o in other:
-                val = self.func(o)
-                H.add(self.func(val))
+            H.update(to_key(self.func(ind)) for ind in other)
 
         for i, ind in enumerate(pop):
-            val = self.func(ind)
-            h = self.func(val)
+            key = to_key(self.func(ind))
 
-            if h in H:
+            if key in H:
                 is_duplicate[i] = True
-            else:
-                H.add(h)
+            elif other is None:
+                H.add(key)
 
         return is_duplicate
 
