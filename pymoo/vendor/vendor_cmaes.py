@@ -389,10 +389,10 @@ class MyCMAEvolutionStrategy(CMAEvolutionStrategy):
                     length_normalizer = self.N**0.5 / self.mahalanobis_norm(x - xmean)  # self.const.chiN < N**0.5, the constant here is irrelevant (absorbed by kappa)
                     # print(self.N**0.5 / self.mahalanobis_norm(x - xmean))
                     # self.more_to_write += [length_normalizer * 1e-3, length_normalizer * self.mahalanobis_norm(x - xmean) * 1e2]
-                    if kappa == 1:
-                        f = yield x
-                    else:
-                        f = yield xmean + kappa * length_normalizer * (x - xmean)
+                if kappa == 1:
+                    f = yield x
+                else:
+                    f = yield xmean + kappa * length_normalizer * (x - xmean)
 
                 if is_feasible(x, f) and evaluations > 1:
                     if kappa == 1:
