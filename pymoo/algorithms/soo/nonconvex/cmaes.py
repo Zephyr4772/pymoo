@@ -70,6 +70,28 @@ class CMAESOutput(SingleObjectiveOutput):
         self.axis.set(axis)
 
 
+class ConstrainedFitness:
+    """The value pycma minimizes, which knows no constraints: feasible solutions keep their objective value.
+
+    Infeasible ones are ranked by their constraint violation, behind every objective value seen so far. They must not
+    all get the same value, because pycma stops when the fitness is flat.
+    """
+
+    def __init__(self, ftarget=None):
+        self.worst = -np.inf if ftarget is None else float(ftarget)
+
+    def __call__(self, pop):
+        f, cv, feas = (np.array(pop.get(key)) for key in ("f", "cv", "feas"))
+        self.worst = max([self.worst, *f[np.isfinite(f)]])
+
+        if not np.all(feas):
+            base = self.worst if np.isfinite(self.worst) else 0.0
+            # scaled, so that a small violation is not rounded away next to a large objective value
+            f[~feas] = base + max(1.0, abs(base)) * cv[~feas]
+
+        return f
+
+
 class CMAES(LocalSearch):
     def __init__(
         self,
@@ -151,6 +173,7 @@ class CMAES(LocalSearch):
             **kwargs,
         )
 
+        self.fitness = ConstrainedFitness(self.options.get("ftarget"))
         self.send_array_to_yield = True
         self.parallelize = parallelize
         self.al = None
@@ -213,12 +236,7 @@ class CMAES(LocalSearch):
             self.termination.force_termination = True
 
         else:
-            # set infeasible individual's objective values to np.nan - then CMAES can handle it
-            for ind in infills:
-                if not ind.feas:
-                    ind.F[:] = np.inf
-
-            F = infills.get("f").tolist()
+            F = self.fitness(infills).tolist()
             if not self.send_array_to_yield:
                 F = F[0]
 
@@ -263,6 +281,7 @@ class SimpleCMAES(LocalSearch):
                 opts[k] = v
 
         self.opts = opts
+        self.fitness = ConstrainedFitness(opts.get("ftarget"))
 
     def _setup(self, problem, **kwargs):
         xl, xu = problem.bounds()
@@ -284,10 +303,9 @@ class SimpleCMAES(LocalSearch):
         return Population.new("X", X)
 
     def _advance(self, infills=None, **kwargs):
-        X, F = infills.get("X", "F")
-        X = self.norm.forward(X)
+        X = self.norm.forward(infills.get("X"))
 
-        self.es.tell(X, F[:, 0])
+        self.es.tell(X, self.fitness(infills))
         self.pop = infills
 
         if self.es.stop():
