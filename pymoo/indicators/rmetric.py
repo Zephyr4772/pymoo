@@ -22,9 +22,9 @@ class RMetric(Indicator):
             pf: Pareto front.
         """
         Indicator.__init__(self)
-        self.ref_points = ref_points
+        self.ref_points = np.asarray(ref_points)
         self.problem = problem
-        w_ = np.ones(self.ref_points.shape[1]) if not w else w
+        w_ = np.ones(self.ref_points.shape[1]) if w is None else np.asarray(w)
         self.w_points = self.ref_points + 2 * w_
         self.delta = delta
 
